@@ -1,0 +1,48 @@
+- name: Deploy devops-final stack
+  hosts: localhost
+  connection: local
+  become: true
+  vars:
+    app_dir: /opt/devops-final
+  tasks:
+    - name: Check docker compose
+      ansible.builtin.command: docker compose version
+      register: docker_check
+      changed_when: false
+      failed_when: false
+    - name: Install Docker
+      ansible.builtin.shell: curl -fsSL https://get.docker.com | sh
+      when: docker_check.rc != 0
+
+    - name: Enable and start docker
+      ansible.builtin.service:
+        name: docker
+        state: started
+        enabled: true
+
+    - name: Create app directory
+      ansible.builtin.file:
+        path: "{{ app_dir }}"
+        state: directory
+        mode: "0755"
+
+    - name: Copy docker-compose.yml
+      ansible.builtin.copy:
+        src: "{{ playbook_dir }}/docker-compose.yml"
+        dest: "{{ app_dir }}/docker-compose.yml"
+        mode: "0644"
+
+
+    - name: Copy prometheus.yml
+      ansible.builtin.copy:
+        src: "{{ playbook_dir }}/prometheus.yml"
+        dest: "{{ app_dir }}/prometheus.yml"
+        mode: "0644"
+
+
+    - name: Start stack
+      ansible.builtin.command: docker compose up -d
+      args:
+        chdir: "{{ app_dir }}"
+      register: compose_up
+      changed_when: "'Started' in compose_up.stderr or 'Created' in compose_up.stderr or 'Recreate' in compose_up.stderr"
